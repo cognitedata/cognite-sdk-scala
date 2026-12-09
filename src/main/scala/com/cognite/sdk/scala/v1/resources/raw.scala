@@ -10,7 +10,7 @@ import com.cognite.sdk.scala.v1._
 import sttp.client3._
 import sttp.client3.circe._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
-import io.circe.{Decoder, Encoder}
+import io.circe.{Decoder, Encoder, Json}
 import fs2._
 import sttp.model.Uri
 
@@ -51,18 +51,45 @@ class RawDatabases[F[_]](val requestSession: RequestSession[F])
     Create.createItems[F, RawDatabase, RawDatabase](requestSession, baseUrl, items)
 
   override def deleteByIds(ids: Seq[String]): F[Unit] =
-    RawResource.deleteByIds(requestSession, baseUrl, ids.map(RawDatabase.apply))
+    RawResource.deleteByIds(requestSession, baseUrl, ids.map(RawDatabase(_)))
+
+  // Moves databases to another data domain. It needs WRITE on the whole database in the data domain
+  // it is in now and in the one it moves to, and the same data domain is allowed and changes nothing.
+  // Alpha: needs data domains enabled for the project, and a client with cdfVersion = Some("alpha").
+  def update(items: Seq[RawDatabaseUpdate]): F[Seq[RawDatabase]] =
+    requestSession.post[Seq[RawDatabase], Items[RawDatabase], Items[RawDatabaseUpdate]](
+      Items(items),
+      uri"$baseUrl/update",
+      value => value.items
+    )
 }
 
 object RawDatabases {
+  // Without a data domain the key is left out, not written as null. The encoders and decoders of the
+  // items come after the ones of the database, which they use.
+  implicit val rawDatabaseEncoder: Encoder[RawDatabase] =
+    deriveEncoder[RawDatabase].mapJsonObject(_.filter { case (key, value) =>
+      key =!= "dataDomainExternalId" || !value.isNull
+    })
+  implicit val rawDatabaseDecoder: Decoder[RawDatabase] = deriveDecoder[RawDatabase]
+  // {"name": "db", "update": {"dataDomainExternalId": {"set": "domain"}}}
+  implicit val rawDatabaseUpdateEncoder: Encoder[RawDatabaseUpdate] =
+    Encoder.instance(update =>
+      Json.obj(
+        "name" -> Json.fromString(update.name),
+        "update" -> Json.obj(
+          "dataDomainExternalId" -> Json.obj("set" -> Json.fromString(update.dataDomainExternalId))
+        )
+      )
+    )
+  implicit val rawDatabaseUpdateItemsEncoder: Encoder[Items[RawDatabaseUpdate]] =
+    deriveEncoder[Items[RawDatabaseUpdate]]
   implicit val rawDatabaseItemsWithCursorDecoder: Decoder[ItemsWithCursor[RawDatabase]] =
     deriveDecoder[ItemsWithCursor[RawDatabase]]
   implicit val rawDatabaseItemsDecoder: Decoder[Items[RawDatabase]] =
     deriveDecoder[Items[RawDatabase]]
   implicit val rawDatabaseItemsEncoder: Encoder[Items[RawDatabase]] =
     deriveEncoder[Items[RawDatabase]]
-  implicit val rawDatabaseEncoder: Encoder[RawDatabase] = deriveEncoder[RawDatabase]
-  implicit val rawDatabaseDecoder: Decoder[RawDatabase] = deriveDecoder[RawDatabase]
 }
 
 class RawTables[F[_]](val requestSession: RequestSession[F], database: String)
