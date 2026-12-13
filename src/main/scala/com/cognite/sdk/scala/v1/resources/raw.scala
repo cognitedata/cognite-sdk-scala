@@ -149,6 +149,23 @@ class RawTables[F[_]](val requestSession: RequestSession[F], database: String)
   override def createItems(items: Items[RawTable]): F[Seq[RawTable]] =
     Create.createItems[F, RawTable, RawTable](requestSession, baseUrl, items)
 
+  /** Creates tables. When ensureParent=true it also creates the database if it does not exist, in
+    * the data domain dataDomainExternalId. If the database already exists it must be in that data
+    * domain, and None creates a database in the UNGOVERNED data domain. A data domain is only valid
+    * with ensureParent=true. The data domain is alpha: it needs a client with cdfVersion =
+    * Some("alpha").
+    */
+  def createItems(
+      items: Items[RawTable],
+      ensureParent: Boolean,
+      dataDomainExternalId: Option[String] = None
+  ): F[Seq[RawTable]] =
+    requestSession.post[Seq[RawTable], Items[RawTable], RawTablesCreate](
+      RawTablesCreate(items.items, dataDomainExternalId),
+      baseUrl.withParam("ensureParent", ensureParent.toString),
+      value => value.items
+    )
+
   override def deleteByIds(ids: Seq[String]): F[Unit] =
     RawResource.deleteByIds(requestSession, baseUrl, ids.map(RawTable.apply))
 }
@@ -162,6 +179,17 @@ object RawTables {
     deriveEncoder[Items[RawTable]]
   implicit val rawTableEncoder: Encoder[RawTable] = deriveEncoder[RawTable]
   implicit val rawTableDecoder: Decoder[RawTable] = deriveDecoder[RawTable]
+
+  // The body of a creation of tables with a data domain. Without one the key is left out, not
+  // written as null.
+  private[sdk] final case class RawTablesCreate(
+      items: Seq[RawTable],
+      dataDomainExternalId: Option[String]
+  )
+  private[sdk] implicit val rawTablesCreateEncoder: Encoder[RawTablesCreate] =
+    deriveEncoder[RawTablesCreate].mapJsonObject(_.filter { case (key, value) =>
+      key =!= "dataDomainExternalId" || !value.isNull
+    })
 }
 
 class RawRows[F[_]](
