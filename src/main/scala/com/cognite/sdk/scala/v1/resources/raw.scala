@@ -53,17 +53,6 @@ class RawDatabases[F[_]](val requestSession: RequestSession[F])
   override def deleteByIds(ids: Seq[String]): F[Unit] =
     RawResource.deleteByIds(requestSession, baseUrl, ids.map(RawDatabase(_)))
 
-  // Moves databases to another data domain. It needs WRITE on the whole database in the data domain
-  // it is in now and in the one it moves to, and the same data domain is allowed and changes nothing.
-  // Alpha: needs data domains enabled for the project, and a client with cdfVersion = Some("alpha").
-  def update(items: Seq[RawDatabaseUpdate]): F[Seq[RawDatabase]] =
-    requestSession.post[Seq[RawDatabase], Items[RawDatabase], Items[RawDatabaseUpdate]](
-      Items(items),
-      uri"$baseUrl/update",
-      value => value.items
-    )
-    RawResource.deleteByIds(requestSession, baseUrl, ids.map(RawDatabase(_)))
-
   // Lists only the databases that are in one of these data domains. UNGOVERNED is a data domain, the
   // default one, and a data domain that does not exist matches nothing. Without data domains it
   // lists nothing and makes no request.
