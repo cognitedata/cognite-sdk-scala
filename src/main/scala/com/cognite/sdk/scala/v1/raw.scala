@@ -7,15 +7,15 @@ import java.time.Instant
 import com.cognite.sdk.scala.common.{ToCreate, WithId}
 import io.circe.Json
 
-// dataDomainExternalId is the data domain the database is in (alpha). UNGOVERNED is the default data
-// domain: it is what is read for a database that was created without one. On a database to create,
-// None creates the database in the UNGOVERNED data domain.
+// dataDomainExternalId is the data domain the database is in (alpha, needs data domains enabled for the
+// project). On a database that is read, UNGOVERNED means that it is in none. On a database to create,
+// None creates a database that is in no data domain.
 final case class RawDatabase(name: String, dataDomainExternalId: Option[String] = None)
     extends WithId[String]
     with ToCreate[RawDatabase] {
   override val id: String = this.name
 
-  // UNGOVERNED is the default data domain, it is what is read and it can not be sent
+  // UNGOVERNED is what is read for a database that is in no data domain, it can not be sent
   override def toCreate: RawDatabase =
     copy(dataDomainExternalId = dataDomainExternalId.filterNot(_ == RawDatabase.Ungoverned))
 }
