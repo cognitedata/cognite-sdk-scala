@@ -5,6 +5,7 @@ package com.cognite.sdk.scala.v1
 
 import com.cognite.sdk.scala.common.Items
 import com.cognite.sdk.scala.v1.resources.RawDatabases._
+import com.cognite.sdk.scala.v1.resources.RawRows._
 import io.circe.Json
 import io.circe.parser.parse
 import io.circe.syntax._
@@ -39,5 +40,19 @@ class RawDatabaseCodecTest extends AnyFlatSpec with Matchers {
     Items(Seq(RawDatabaseUpdate("db1", "sales"))).asJson shouldBe json(
       """{"items": [{"name": "db1", "update": {"dataDomainExternalId": {"set": "sales"}}}]}"""
     )
+  }
+
+  it should "leave out the data domain of an insert of rows when there is none" in {
+    val row = RawRow("k", Map("c" -> Json.fromInt(1)))
+    RawRowsInsert(Seq(row), None).asJson shouldBe
+      json("""{"items": [{"key": "k", "columns": {"c": 1}, "lastUpdatedTime": null}]}""")
+  }
+
+  it should "write the data domain of an insert of rows when there is one" in {
+    val row = RawRow("k", Map("c" -> Json.Null))
+    RawRowsInsert(Seq(row), Some("sales")).asJson shouldBe
+      json(
+        """{"items": [{"key": "k", "columns": {"c": null}, "lastUpdatedTime": null}], "dataDomainExternalId": "sales"}"""
+      )
   }
 }
