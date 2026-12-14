@@ -3,6 +3,7 @@
 
 package com.cognite.sdk.scala.v1
 
+import cats.implicits.catsSyntaxEq
 import java.time.Instant
 import com.cognite.sdk.scala.common.{ToCreate, WithId}
 import io.circe.Json
@@ -17,7 +18,7 @@ final case class RawDatabase(name: String, dataDomainExternalId: Option[String] 
 
   // UNGOVERNED is the default data domain, it is what is read and it can not be sent
   override def toCreate: RawDatabase =
-    copy(dataDomainExternalId = dataDomainExternalId.filterNot(_ == RawDatabase.Ungoverned))
+    copy(dataDomainExternalId = dataDomainExternalId.filterNot(_ === RawDatabase.Ungoverned))
 }
 
 object RawDatabase {
