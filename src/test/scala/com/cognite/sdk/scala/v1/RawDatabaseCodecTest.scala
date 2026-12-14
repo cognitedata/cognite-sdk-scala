@@ -31,11 +31,6 @@ class RawDatabaseCodecTest extends AnyFlatSpec with Matchers {
     json("""{"name": "db2"}""").as[RawDatabase] shouldBe Right(RawDatabase("db2"))
   }
 
-  it should "not send UNGOVERNED back when a database that was read is created" in {
-    RawDatabase("db1", Some("UNGOVERNED")).toCreate shouldBe RawDatabase("db1")
-    RawDatabase("db1", Some("sales")).toCreate shouldBe RawDatabase("db1", Some("sales"))
-  }
-
   it should "write an update of the data domain in the standard update shape" in {
     Items(Seq(RawDatabaseUpdate("db1", "sales"))).asJson shouldBe json(
       """{"items": [{"name": "db1", "update": {"dataDomainExternalId": {"set": "sales"}}}]}"""
