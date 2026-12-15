@@ -7,11 +7,20 @@ import java.time.Instant
 import com.cognite.sdk.scala.common.{ToCreate, WithId}
 import io.circe.Json
 
-final case class RawDatabase(name: String) extends WithId[String] with ToCreate[RawDatabase] {
+// dataDomainExternalId is the data domain the database is in (alpha). UNGOVERNED is the default data
+// domain: it is what is read for a database that was created without one. On a database to create,
+// None creates the database in the UNGOVERNED data domain.
+final case class RawDatabase(name: String, dataDomainExternalId: Option[String] = None)
+    extends WithId[String]
+    with ToCreate[RawDatabase] {
   override val id: String = this.name
 
   override def toCreate: RawDatabase = this
 }
+
+// Moves a database to another data domain. The data domain is the only field of a database that can
+// be updated.
+final case class RawDatabaseUpdate(name: String, dataDomainExternalId: String)
 
 final case class RawTable(name: String) extends WithId[String] with ToCreate[RawTable] {
   override val id: String = this.name
